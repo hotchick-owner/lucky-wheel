@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>辣台妹幸運轉盤</title>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+  :root{
+    --bg:#0E4A31; --bg2:#08311F; --ink:#2B2B3A; --muted:#8A8478; --snow:#FFF8F0;
+    --red:#D7263D; --red-d:#A3172B; --green:#1F7A4D; --gold:#F4C542; --gold-d:#C99A1E;
+    --card:#FFFFFF; --line:#F0E3D3; --ok:#1F7A4D; --brand:#D7263D;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;overflow-x:hidden;color:var(--ink);min-height:100%;
+    background:radial-gradient(120% 70% at 50% 0%,#17654A 0%,var(--bg) 45%,var(--bg2) 100%) fixed;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+  /* 聖誕樹：站在禮物盒底座旁、轉盤後面 */
+  .machine #tree{inset:auto;left:-11%;bottom:1%;width:36%;height:auto;z-index:0}
+  #tree .t-lights circle{animation:bulb 1.6s ease-in-out infinite alternate}
+  @keyframes bulb{from{opacity:1}to{opacity:.25}}
+  #tree .t-star{transform-box:fill-box;transform-origin:center;animation:starPulse 2.4s ease-in-out infinite}
+  @keyframes starPulse{0%,100%{transform:scale(1) rotate(0)}50%{transform:scale(1.12) rotate(6deg)}}
+  #tree .t-halo{transform-box:fill-box;transform-origin:center;animation:halo 2.4s ease-in-out infinite}
+  @keyframes halo{0%,100%{opacity:.55;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+  #tree .t-spark path{transform-box:fill-box;transform-origin:center;animation:spark 2.2s ease-in-out infinite;opacity:0}
+  @keyframes spark{0%,100%{opacity:0;scale:.3}50%{opacity:1;scale:1}}
+  @media (prefers-reduced-motion:reduce){#tree *{animation:none!important}}
+  #snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+  #app{position:relative;z-index:1;max-width:440px;margin:0 auto;padding:20px 18px calc(28px + env(safe-area-inset-bottom))}
+  header{text-align:center;color:var(--snow)}
+  .badge{display:inline-block;font-size:12px;font-weight:800;color:var(--gold);border:1.5px solid rgba(244,197,66,.6);
+    padding:4px 12px;border-radius:999px;letter-spacing:.12em}
+  h1{margin:12px 0 4px;font-size:30px;letter-spacing:.06em;color:#fff;text-shadow:0 3px 0 var(--red-d)}
+  h1 .hot{color:#FF6B6B}
+  .sub{margin:0;color:#F6E7C8;font-size:15px;letter-spacing:.04em}
+
+  .demo{margin:0 0 14px;padding:10px 12px;border-radius:12px;background:#FFF1C2;color:#7A5B00;font-size:13px;
+    display:flex;gap:8px;align-items:center;justify-content:space-between}
+  .demo button{white-space:nowrap;border:0;background:#7A5B00;color:#fff;border-radius:8px;padding:6px 10px;font-size:12px}
+
+  /* 轉盤機台：金色外框＋聖誕燈＋禮物盒底座＋聖誕帽 */
+  .machine{position:relative;width:min(86vw,360px);aspect-ratio:100/112;margin:26px auto 0}
+  .machine svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+  .machine .stand{z-index:1}
+  canvas#wheel{position:absolute;left:7%;top:0;width:86%;aspect-ratio:1;border-radius:50%;z-index:2;will-change:transform;
+    box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .machine .front{z-index:3}
+  .lights circle{animation:twinkle 1.6s infinite alternate}
+  .lights circle:nth-child(2n){animation-delay:-.8s}
+  .machine.spinning .lights circle{animation-duration:.25s}
+  @keyframes twinkle{from{opacity:1}to{opacity:.35}}
+  .start{display:block;width:min(70vw,260px);margin:16px auto 0;border:0;border-radius:999px;padding:15px 0;
+    background:var(--red);color:#fff;font-size:20px;font-weight:800;letter-spacing:.2em;cursor:pointer;
+    box-shadow:0 5px 0 var(--red-d),0 0 0 3px rgba(244,197,66,.55)}
+  .start:active{transform:translateY(3px);box-shadow:0 2px 0 var(--red-d),0 0 0 3px rgba(244,197,66,.55)}
+  .start:disabled{background:#8FA79A;box-shadow:0 5px 0 #6C8579;cursor:default;letter-spacing:.08em;font-size:17px}
+  .hint{text-align:center;font-size:15px;color:#F6E7C8;min-height:22px;margin:16px 0 4px}
+  .hint b{color:var(--gold)}
+
+  h2{font-size:17px;margin:26px 0 10px;color:#fff}
+  .coupon{position:relative;display:flex;background:var(--card);border-radius:16px;margin-bottom:12px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);overflow:hidden}
+  .coupon .l{flex:1;padding:14px 14px 14px 18px;border-right:2px dashed var(--line)}
+  .coupon .r{width:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:10px}
+  .coupon::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;
+    background:repeating-linear-gradient(45deg,var(--red) 0 6px,#fff 6px 12px)}
+  .c-prize{font-size:18px;font-weight:800;line-height:1.3}
+  .c-desc{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .c-meta{font-size:12px;color:var(--muted);margin-top:8px}
+  .c-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:800;letter-spacing:.12em}
+  .c-code small{display:block;font-family:inherit;font-size:10px;letter-spacing:0;color:var(--muted);font-weight:400;text-align:center}
+  .btn{border:0;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:700;cursor:pointer}
+  .btn-red{background:var(--red);color:#fff}
+  .btn-ghost{background:#F2EEE8;color:var(--ink)}
+  .stamp{color:var(--ok);border:2px solid var(--ok);border-radius:8px;padding:3px 8px;font-weight:800;font-size:14px;transform:rotate(-8deg)}
+  .stamp-t{font-size:10.5px;color:var(--muted);text-align:center}
+  .coupon.used{opacity:.75}
+  .foot{text-align:center;color:rgba(246,231,200,.6);font-size:12px;margin-top:28px}
+
+  .modal{position:fixed;inset:0;background:rgba(5,25,15,.6);display:flex;align-items:center;justify-content:center;
+    padding:24px;z-index:20;animation:fade .2s}
+  .modal[hidden]{display:none}
+  .sheet{position:relative;background:#fff;border-radius:22px;width:100%;max-width:360px;padding:26px 22px 20px;text-align:center;
+    animation:pop .35s cubic-bezier(.2,1.4,.5,1);border-top:8px solid var(--red)}
+  @keyframes fade{from{opacity:0}} @keyframes pop{from{transform:scale(.7);opacity:0}}
+  .sheet .big{font-size:44px;line-height:1}
+  .sheet h3{margin:10px 0 4px;font-size:15px;color:var(--green);font-weight:700}
+  .sheet .prize{font-size:26px;font-weight:900;color:var(--red);margin:4px 0 6px}
+  .sheet p{font-size:14px;color:var(--muted);margin:6px 0}
+  .sheet .code{display:inline-block;margin:10px 0;padding:8px 16px;border-radius:10px;background:#EAF4EE;color:var(--green);
+    font-family:ui-monospace,Menlo,monospace;font-size:24px;font-weight:900;letter-spacing:.18em}
+  .sheet .row{display:flex;gap:10px;margin-top:16px}
+  .sheet .row .btn{flex:1;padding:12px}
+  .pin{width:100%;font-size:28px;text-align:center;letter-spacing:.5em;padding:10px;border:2px solid var(--line);
+    border-radius:12px;margin-top:12px;outline:none}
+  .pin:focus{border-color:var(--red)}
+  .err{color:var(--red);font-size:13px;min-height:18px;margin-top:8px}
+
+  #toast{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);background:rgba(10,30,20,.92);color:#fff;
+    padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none;
+    max-width:86vw;text-align:center}
+  #toast.show{opacity:1}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:25}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div id="app">
+  <div id="demoBar" class="demo" hidden>
+    <span>示範模式：資料只存在這支手機，店員密碼 <b>8888</b></span>
+    <button id="demoReset">重置</button>
+  </div>
+  <header>
+    <span class="badge">🎄 MERRY CHRISTMAS 🎄</span>
+    <h1><span class="hot">辣台妹</span>幸運轉盤</h1>
+    <p class="sub">每天玩一次，當天營業可兌換</p>
+  </header>
+
+  <div class="machine">
+    <svg id="tree" viewBox="0 0 200 262" aria-hidden="true">
+  <defs>
+    <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <radialGradient id="halo"><stop offset="0" stop-color="#FFE58A" stop-opacity=".75"/><stop offset="1" stop-color="#FFE58A" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="88" y="212" width="24" height="34" rx="3" fill="#6B4226"/>
+  <path d="M100 34 L58 98 Q79 90 100 98 Q121 90 142 98 Z" fill="#2E9A5F"/>
+  <path d="M100 72 L42 152 Q71 141 100 152 Q129 141 158 152 Z" fill="#23854F"/>
+  <path d="M100 118 L24 218 Q62 204 100 218 Q138 204 176 218 Z" fill="#1A7043"/>
+  <g fill="none" stroke="#F4C542" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="1 5.5">
+    <path d="M76 70 Q100 84 122 68"/><path d="M58 126 Q100 146 140 118"/><path d="M40 188 Q100 210 160 180"/>
+  </g>
+  <g class="t-lights" filter="url(#glow)"><circle cx="84" cy="62" r="4.2" fill="#FF4D4D" style="animation-delay:-0.65s;animation-duration:1.27s"/><circle cx="112" cy="70" r="4.2" fill="#FFD54F" style="animation-delay:-1.3s;animation-duration:1.18s"/><circle cx="96" cy="84" r="4.2" fill="#7CF0FF" style="animation-delay:-1.07s;animation-duration:1.5s"/><circle cx="70" cy="118" r="4.2" fill="#FFFFFF" style="animation-delay:-0.12s;animation-duration:1.66s"/><circle cx="98" cy="112" r="4.2" fill="#FF8AD8" style="animation-delay:-0.07s;animation-duration:1.58s"/><circle cx="126" cy="122" r="4.2" fill="#FF4D4D" style="animation-delay:-0.14s;animation-duration:1.2s"/><circle cx="58" cy="136" r="4.2" fill="#FFD54F" style="animation-delay:-0.85s;animation-duration:2.01s"/><circle cx="140" cy="138" r="4.2" fill="#7CF0FF" style="animation-delay:-0.25s;animation-duration:1.35s"/><circle cx="110" cy="132" r="4.2" fill="#FFFFFF" style="animation-delay:-1.25s;animation-duration:2.14s"/><circle cx="52" cy="176" r="4.2" fill="#FF8AD8" style="animation-delay:-1.15s;animation-duration:1.54s"/><circle cx="80" cy="166" r="4.2" fill="#FF4D4D" style="animation-delay:-1.95s;animation-duration:1.15s"/><circle cx="120" cy="170" r="4.2" fill="#FFD54F" style="animation-delay:-1.72s;animation-duration:1.42s"/><circle cx="150" cy="178" r="4.2" fill="#7CF0FF" style="animation-delay:-0.29s;animation-duration:1.23s"/><circle cx="40" cy="198" r="4.2" fill="#FFFFFF" style="animation-delay:-0.62s;animation-duration:2.0s"/><circle cx="100" cy="190" r="4.2" fill="#FF8AD8" style="animation-delay:-0.36s;animation-duration:1.74s"/><circle cx="68" cy="200" r="4.2" fill="#FF4D4D" style="animation-delay:-1.28s;animation-duration:1.51s"/><circle cx="134" cy="200" r="4.2" fill="#FFD54F" style="animation-delay:-1.1s;animation-duration:1.17s"/><circle cx="164" cy="204" r="4.2" fill="#7CF0FF" style="animation-delay:-0.12s;animation-duration:1.33s"/><circle cx="88" cy="140" r="4.2" fill="#FFFFFF" style="animation-delay:-1.36s;animation-duration:1.57s"/></g>
+  <circle class="t-halo" cx="100" cy="24" r="36" fill="url(#halo)"/>
+  <polygon class="t-star" points="100.0,7.0 104.4,17.9 116.2,18.7 107.1,26.3 110.0,37.8 100.0,31.5 90.0,37.8 92.9,26.3 83.8,18.7 95.6,17.9" fill="#FFD54F" stroke="#FFF3B0" stroke-width="1.5" stroke-linejoin="round" filter="url(#glow)"/>
+  <g class="t-spark"><path transform="translate(30 70) scale(1)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-0.00s"/><path transform="translate(170 60) scale(0.8)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-0.45s"/><path transform="translate(182 130) scale(1.1)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-0.90s"/><path transform="translate(18 150) scale(0.7)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-1.35s"/><path transform="translate(160 232) scale(0.9)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-1.80s"/><path transform="translate(40 240) scale(0.8)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-2.25s"/><path transform="translate(130 20) scale(0.6)" d="M0 -7 L1.6 -1.6 L7 0 L1.6 1.6 L0 7 L-1.6 1.6 L-7 0 L-1.6 -1.6 Z" fill="#FFF6C8" style="animation-delay:-2.70s"/></g>
+</svg>
+    <svg class="stand" viewBox="0 0 100 112">
+      <path d="M36 82 H64 Q67 82 69 85 L79 101 Q83 108 75 108 H25 Q17 108 21 101 L31 85 Q33 82 36 82 Z" fill="#D7263D"/>
+      <path d="M45.5 82 H54.5 V108 H45.5 Z" fill="#F4C542"/>
+      <path d="M24.5 94 H75.5 L77.6 98.5 H22.4 Z" fill="#F4C542"/>
+    </svg>
+    <canvas id="wheel"></canvas>
+    <svg class="front" viewBox="0 0 100 112">
+      <g class="lights"><circle cx="50.0" cy="4.3" r="1.9" fill="#FF3B3B"/><circle cx="64.8" cy="7.2" r="1.9" fill="#3DDC84"/><circle cx="77.4" cy="15.6" r="1.9" fill="#FFFFFF"/><circle cx="85.8" cy="28.2" r="1.9" fill="#4FC3F7"/><circle cx="88.7" cy="43.0" r="1.9" fill="#FF3B3B"/><circle cx="85.8" cy="57.8" r="1.9" fill="#3DDC84"/><circle cx="77.4" cy="70.4" r="1.9" fill="#FFFFFF"/><circle cx="64.8" cy="78.8" r="1.9" fill="#4FC3F7"/><circle cx="35.2" cy="78.8" r="1.9" fill="#3DDC84"/><circle cx="22.6" cy="70.4" r="1.9" fill="#FFFFFF"/><circle cx="14.2" cy="57.8" r="1.9" fill="#4FC3F7"/><circle cx="11.3" cy="43.0" r="1.9" fill="#FF3B3B"/><circle cx="14.2" cy="28.2" r="1.9" fill="#3DDC84"/><circle cx="22.6" cy="15.6" r="1.9" fill="#FFFFFF"/><circle cx="35.2" cy="7.2" r="1.9" fill="#4FC3F7"/></g>
+      <circle cx="50" cy="43" r="9.6" fill="#1F7A4D" stroke="#fff" stroke-width="1.2"/>
+      <polygon points="50.00,34.40 52.23,39.93 58.18,40.34 53.61,44.17 55.05,49.96 50.00,46.80 44.95,49.96 46.39,44.17 41.82,40.34 47.77,39.93" fill="#F4C542" stroke="#fff" stroke-width=".6" stroke-linejoin="round"/>
+      <path d="M50 69.5 Q51.2 69.5 52 70.8 L60.6 85.6 Q62 88.4 58.8 88.4 H41.2 Q38 88.4 39.4 85.6 L48 70.8 Q48.8 69.5 50 69.5 Z" fill="#F4C542" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/>
+      <g transform="translate(73 8) rotate(28)">
+        <path d="M-12 0 C-9 -13 1 -23 13 -19 L11 -14 C6 -13 7 -6 12 0 Z" fill="#D7263D"/>
+        <rect x="-14.5" y="-2.5" width="29" height="6.5" rx="3.2" fill="#fff"/>
+        <circle cx="14" cy="-18.5" r="3.6" fill="#fff"/>
+      </g>
+    </svg>
+  </div>
+  <button class="start" id="spinBtn" disabled>…</button>
+  <p class="hint" id="hint">載入中…</p>
+
+  <section id="couponSec" hidden>
+    <h2>🎟️ 我的獎券</h2>
+    <div id="coupons"></div>
+  </section>
+  <p class="foot">結帳前請出示獎券，由店員核銷後使用</p>
+</div>
+
+<div class="modal" id="modal" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<canvas id="confetti"></canvas>
+
+<script>
+/* ======== 請填這兩個值（填好前會自動進入示範模式） ======== */
+const CONFIG = {
+  LIFF_ID: '',   // 例：2001234567-AbCdEfGh
+  API_URL: '',   // Apps Script 部署後的網址，例：https://script.google.com/macros/s/xxxx/exec
+};
+/* ========================================================= */
+
+const qs = new URLSearchParams(location.search);
+const DEMO = !CONFIG.LIFF_ID || !CONFIG.API_URL || qs.get('demo') === '1';
+const PALETTE = ['#E53935','#FB8C00','#FFC107','#6D4C41','#8E24AA','#43A047','#1E88E5','#F06292'];
+const $ = id => document.getElementById(id);
+
+let who = null, idToken = '', src = 'direct';
+let prizes = [], spinsLeft = 0, coupons = [];
+let angle = 0, busy = false;
+
+/* ---------- API ---------- */
+async function api(action, data = {}) {
+  if (DEMO) return demoApi(action, data);
+  const res = await fetch(CONFIG.API_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // 避免 CORS 預檢
+    body: JSON.stringify({ action, idToken, userId: who.userId, name: who.name, ...data }),
+  });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || '發生錯誤');
+  return j;
+}
+
+/* ---------- 啟動 ---------- */
+async function boot() {
+  try {
+    if (DEMO) {
+      $('demoBar').hidden = false;
+      who = { userId: 'demo-user', name: '示範顧客' };
+      src = qs.get('src') || 'demo';
+    } else {
+      await liff.init({ liffId: CONFIG.LIFF_ID });
+      if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+      idToken = liff.getIDToken() || '';
+      const p = await liff.getProfile();
+      who = { userId: p.userId, name: p.displayName };
+      src = new URLSearchParams(location.search).get('src') || (liff.isInClient() ? 'line' : 'web');
+    }
+    const r = await api('init', { src });
+    prizes = r.prizes.map((p, i) => ({ ...p, color: p.color || PALETTE[i % PALETTE.length] }));
+    spinsLeft = r.spinsLeft;
+    coupons = mergeCoupons(r.today, r.coupons);
+    buildSegs(); drawWheel(); renderAll();
+  } catch (e) {
+    $('hint').textContent = '😢 ' + e.message;
+  }
+}
+
+function mergeCoupons(...lists) {
+  const m = new Map();
+  lists.flat().forEach(c => { if (c && !m.has(c.code)) m.set(c.code, c); });
+  return [...m.values()].sort((a, b) =>
+    (a.status === '已核銷') - (b.status === '已核銷') || (b.date + b.code).localeCompare(a.date + a.code));
+}
+
+/* ---------- 轉盤繪製 ----------
+   扇形紅／米白交錯；獎項太少時會重複排列（4 個獎項 → 8 格），看起來比較像真的轉盤。
+   指針在「下方」（底座上的青色三角形），文字朝向圓心，停下時正好是正的。 */
+const RED = '#D7263D', CREAM = '#FFF8F0', ALT = '#1F7A4D', YELLOW = '#F4C542';
+let segs = [];      // 每一格對應的獎項 index
+let flashIdx = -1;  // 停下後閃爍的那一格
+
+function buildSegs() {
+  const n = prizes.length;
+  let k = 1;
+  while (n * k < 8 || (n * k) % 2) { k++; if (n * k > 16) break; }
+  segs = Array.from({ length: n * k }, (_, i) => i % n);
+}
+
+function drawWheel() {
+  const cv = $('wheel'), size = cv.clientWidth, dpr = window.devicePixelRatio || 1;
+  cv.width = cv.height = size * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const R = size / 2, ring = R * 0.2, r = R - ring;         // 黃色外框
+  const n = segs.length, seg = 2 * Math.PI / n;
+  ctx.translate(R, R);
+
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, Math.PI * 2); ctx.fillStyle = YELLOW; ctx.fill();
+
+  segs.forEach((pi, i) => {
+    const a0 = -Math.PI / 2 + i * seg;
+    const color = (n % 2 && i === n - 1) ? ALT : (i % 2 ? CREAM : RED);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, a0, a0 + seg); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill();
+    if (i === flashIdx) { ctx.fillStyle = color === CREAM ? 'rgba(244,197,66,.55)' : 'rgba(255,255,255,.5)'; ctx.fill(); }
+    ctx.strokeStyle = 'rgba(244,197,66,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+    ctx.save();
+    ctx.rotate(a0 + seg / 2 - Math.PI / 2);                  // +y 指向這一格的外側
+    ctx.fillStyle = color === CREAM ? '#C8102E' : '#FFFFFF';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    const lines = splitLabel(prizes[pi].name, 4);
+    const font = s => `800 ${s}px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`;
+    let fs = Math.min(R / 8, 21);
+    ctx.font = font(fs);
+    const inner = r * 0.34, avail = 2 * (r * 0.55) * Math.sin(seg / 2) * 0.9;
+    const widest = Math.max(...lines.map(t => ctx.measureText(t).width));
+    if (widest > avail) { fs = Math.max(10, fs * avail / widest); ctx.font = font(fs); }
+    // 字頭朝圓心：轉到正下方（指針處）時文字是正的
+    const lh = fs * 1.15, outer = r * 0.94;
+    const start = inner + Math.max(0, (outer - inner - lines.length * lh) / 2);
+    lines.forEach((t, k) => ctx.fillText(t, 0, start + k * lh));
+    ctx.restore();
+  });
+  setAngle(angle);
+}
+function splitLabel(s, max) {
+  if ([...s].length <= max) return [s];
+  const parts = s.split(/\s+/);
+  if (parts.length === 2 && parts.every(x => [...x].length <= max + 2)) return parts;
+  const ch = [...s], mid = Math.ceil(ch.length / 2);
+  return [ch.slice(0, mid).join(''), ch.slice(mid).join('')];
+}
+function setAngle(a) { $('wheel').style.transform = `rotate(${a}deg)`; }
+
+/* ---------- 抽獎動畫：按下後固定 3 秒停下 ----------
+   0–0.25 秒加速 → 等級速旋轉（同時向伺服器拿結果）→ 拿到結果後算好距離，
+   用平滑減速剛好在第 3 秒停在指針（下方）對準的獎項上。 */
+const SPIN_MS = 3000, ACCEL_MS = 250, V = 1.5;   // V：度／毫秒（約每秒 4 圈）
+
+async function spin() {
+  if (busy || spinsLeft <= 0) return;
+  busy = true; flashIdx = -1; drawWheel();
+  document.querySelector('.machine').classList.add('spinning');
+  $('spinBtn').disabled = true; $('spinBtn').textContent = '轉動中…';
+  const t0 = performance.now(), a0 = angle;
+  let result = null, error = null, plan = null;
+  api('spin').then(r => result = r, e => error = e);
+
+  const free = el => el < ACCEL_MS ? a0 + V * el * el / (2 * ACCEL_MS) : a0 + V * ACCEL_MS / 2 + V * (el - ACCEL_MS);
+
+  await new Promise(done => {
+    function frame(now) {
+      const el = now - t0;
+      if (!plan && (result || error) && el >= ACCEL_MS) {
+        const aS = free(el), T = Math.max(SPIN_MS - el, 700), m = V * T;
+        let D = m / 3;
+        if (result) {
+          const segDeg = 360 / segs.length;
+          const cands = segs.map((p, i) => p === result.prizeIndex ? i : -1).filter(i => i >= 0);
+          const idx = cands[Math.random() * cands.length | 0];
+          const center = (idx + 0.5) * segDeg + (Math.random() - 0.5) * segDeg * 0.6;
+          const target = ((180 - center) % 360 + 360) % 360;      // 指針在 180°（正下方）
+          D = ((target - aS) % 360 + 360) % 360;
+          while (D < m / 3) D += 360;
+          plan = { idx };
+        } else plan = {};
+        Object.assign(plan, { tS: el, aS, T, D, m });
+      }
+      if (plan) {
+        const s = Math.min(1, (el - plan.tS) / plan.T);
+        // 三次 Hermite：起始速度接續等速旋轉、結束速度為 0
+        angle = plan.aS + plan.m * (s - 2 * s * s + s * s * s) + plan.D * (3 * s * s - 2 * s * s * s);
+        setAngle(angle);
+        if (s >= 1) return done();
+      } else { angle = free(el); setAngle(angle); }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+
+  document.querySelector('.machine').classList.remove('spinning');
+  if (error) { busy = false; toast(error.message); renderAll(); return; }
+  spinsLeft = result.spinsLeft;
+  coupons = mergeCoupons([result.coupon], coupons);
+  navigator.vibrate && navigator.vibrate([60, 40, 120]);
+  for (let k = 0; k < 6; k++) { flashIdx = k % 2 ? -1 : plan.idx; drawWheel(); await sleep(110); }
+  flashIdx = plan.idx; drawWheel();
+  busy = false;
+  renderAll();
+  confetti();
+  showResult(result.coupon);
+}
+
+/* ---------- 畫面 ---------- */
+function renderAll() {
+  const btn = $('spinBtn');
+  if (spinsLeft > 0) {
+    btn.disabled = false; btn.textContent = '開始';
+    $('hint').innerHTML = `今天還有 <b>${spinsLeft}</b> 次機會，按「開始」轉轉看！`;
+  } else {
+    btn.disabled = true; btn.textContent = '明天再來';
+    $('hint').innerHTML = '今天已經抽過囉，明天早上再來試手氣 ☀️';
+  }
+  $('couponSec').hidden = coupons.length === 0;
+  $('coupons').innerHTML = coupons.map(couponHTML).join('');
+  document.querySelectorAll('[data-redeem]').forEach(b => b.onclick = () => askPin(b.dataset.redeem));
+}
+function colorOf() { return '#D7263D'; }
+function md(d) { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; }
+function couponHTML(c) {
+  const used = c.status === '已核銷';
+  const valid = c.expires === c.date ? `限 ${md(c.date)} 當天使用` : `有效至 ${md(c.expires)}`;
+  return `<div class="coupon ${used ? 'used' : ''}" style="--c:${colorOf(c.prize)}">
+    <div class="l">
+      <div class="c-prize">${esc(c.prize)}</div>
+      ${c.desc ? `<div class="c-desc">${esc(c.desc)}</div>` : ''}
+      <div class="c-meta">${md(c.date)} 抽中・${valid}</div>
+    </div>
+    <div class="r">
+      <div class="c-code"><small>兌換碼</small>${esc(c.code)}</div>
+      ${used
+        ? `<div class="stamp">已核銷</div><div class="stamp-t">${esc(c.redeemedAt.slice(5))}</div>`
+        : `<button class="btn btn-red" data-redeem="${esc(c.code)}">店員核銷</button>`}
+    </div>
+  </div>`;
+}
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])); }
+
+function openModal(html) { $('sheet').innerHTML = html; $('modal').hidden = false; }
+function closeModal() { $('modal').hidden = true; }
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal' && !busy) closeModal(); });
+
+function showResult(c) {
+  const valid = c.expires === c.date ? '限今天使用' : `有效至 ${md(c.expires)}`;
+  openModal(`<div class="big">🎁</div><h3>🎄 聖誕好禮・恭喜抽中</h3>
+    <div class="prize">${esc(c.prize)}</div>
+    ${c.desc ? `<p>${esc(c.desc)}</p>` : ''}
+    <div class="code">${esc(c.code)}</div>
+    <p>${valid}・當天營業時間到店出示給店員</p>
+    <div class="row"><button class="btn btn-red" id="okBtn">收下獎券</button></div>`);
+  $('okBtn').onclick = closeModal;
+}
+
+function askPin(code) {
+  const c = coupons.find(x => x.code === code);
+  openModal(`<div class="big">🔐</div><h3>請店員輸入核銷密碼</h3>
+    <div class="prize" style="font-size:20px">${esc(c.prize)}</div>
+    <p>兌換碼 <b>${esc(code)}</b>・核銷後無法復原</p>
+    <input class="pin" id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+    <div class="err" id="pinErr"></div>
+    <div class="row"><button class="btn btn-ghost" id="cancelBtn">取消</button>
+    <button class="btn btn-red" id="redeemBtn">確認核銷</button></div>`);
+  setTimeout(() => $('pin').focus(), 50);
+  $('cancelBtn').onclick = closeModal;
+  const go = async () => {
+    const pin = $('pin').value.trim();
+    if (!pin) { $('pinErr').textContent = '請輸入密碼'; return; }
+    $('redeemBtn').disabled = true; $('redeemBtn').textContent = '核銷中…'; busy = true;
+    try {
+      const r = await api('redeem', { code, pin });
+      coupons = mergeCoupons([r.coupon], coupons.filter(x => x.code !== code));
+      renderAll();
+      openModal(`<div class="big">✅</div><div class="prize" style="font-size:22px">核銷成功</div>
+        <p>${esc(r.coupon.prize)}</p><p>${esc(r.coupon.redeemedAt)}</p>
+        <div class="row"><button class="btn btn-red" id="okBtn">完成</button></div>`);
+      $('okBtn').onclick = closeModal;
+    } catch (e) {
+      $('pinErr').textContent = e.message;
+      $('redeemBtn').disabled = false; $('redeemBtn').textContent = '確認核銷';
+    } finally { busy = false; }
+  };
+  $('redeemBtn').onclick = go;
+  $('pin').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+
+let toastTimer;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+}
+
+/* ---------- 彩帶 ---------- */
+function confetti() {
+  const cv = $('confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight;
+  const cols = ['#D7263D', '#F4C542', '#1F7A4D', '#FFFFFF', '#3DDC84'];
+  const ps = Array.from({ length: 140 }, () => ({
+    x: innerWidth / 2, y: innerHeight * 0.38, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 13 - 4,
+    s: 5 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: cols[Math.random() * cols.length | 0],
+  }));
+  const t0 = performance.now();
+  (function f(t) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ps.forEach(p => {
+      p.vy += 0.32; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.r += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.fillStyle = p.c;
+      ctx.fillRect(-p.s / 2, -p.s / 4, p.s, p.s / 2); ctx.restore();
+    });
+    if (t - t0 < 2800) requestAnimationFrame(f); else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(t0);
+}
+
+/* ---------- 示範模式（沒填 CONFIG 時使用，資料存在 localStorage） ---------- */
+const DEMO_PRIZES = [
+  { name: '餐盒買一送一', weight: 10, color: '#E53935', desc: '限當日內用或外帶，每人限用一次' },
+  { name: '雞胸加點 9折', weight: 30, color: '#FB8C00', desc: '加點雞胸享 9 折' },
+  { name: '飲料加購價$20元', weight: 40, color: '#FFC107', desc: '任一餐點加購飲料只要 $20' },
+  { name: '醬燒豬五花', weight: 20, color: '#6D4C41', desc: '出示獎券兌換' },
+];
+const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function demoApi(action, data) {
+  await sleep(action === 'spin' ? 1200 : 350);
+  const db = JSON.parse(localStorage.getItem('luckyWheelDemo') || '{"draws":[]}');
+  const save = () => localStorage.setItem('luckyWheelDemo', JSON.stringify(db));
+  const today = ymd(new Date());
+  const todays = db.draws.filter(d => d.date === today);
+  if (action === 'init') return {
+    ok: true, shop: '辣台妹', prizes: DEMO_PRIZES.map(({ name, color }) => ({ name, color })),
+    today: todays, coupons: db.draws.filter(d => d.status !== '已核銷' && d.expires >= today).reverse(),
+    spinsLeft: Math.max(0, 1 - todays.length),
+  };
+  if (action === 'spin') {
+    if (todays.length >= 1) throw new Error('今天的抽獎機會已用完，明天再來！');
+    let r = Math.random() * DEMO_PRIZES.reduce((s, p) => s + p.weight, 0), i = 0;
+    for (; i < DEMO_PRIZES.length - 1; i++) { r -= DEMO_PRIZES[i].weight; if (r < 0) break; }
+    const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const code = Array.from({ length: 6 }, () => A[Math.random() * A.length | 0]).join('');
+    const coupon = { prize: DEMO_PRIZES[i].name, desc: DEMO_PRIZES[i].desc, code, date: today, expires: today, status: '未核銷', redeemedAt: '' };
+    db.draws.push(coupon); save();
+    return { ok: true, prizeIndex: i, prize: coupon.prize, coupon, spinsLeft: 0 };
+  }
+  if (action === 'redeem') {
+    if (data.pin !== '8888') throw new Error('店員密碼錯誤');
+    const c = db.draws.find(d => d.code === data.code);
+    if (!c) throw new Error('找不到這張獎券');
+    if (c.status === '已核銷') throw new Error('這張獎券已經核銷過了');
+    const n = new Date();
+    c.status = '已核銷'; c.redeemedAt = `${ymd(n)} ${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`;
+    save();
+    return { ok: true, coupon: c };
+  }
+}
+$('demoReset').onclick = () => { localStorage.removeItem('luckyWheelDemo'); location.reload(); };
+
+$('spinBtn').onclick = spin;
+
+/* ---------- 下雪 ---------- */
+(function snow() {
+  const cv = $('snow'), ctx = cv.getContext('2d');
+  let W, H, flakes;
+  const reset = () => {
+    W = cv.width = innerWidth; H = cv.height = innerHeight;
+    flakes = Array.from({ length: Math.round(W * H / 9000) }, () => ({
+      x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.6,
+      v: 0.3 + Math.random() * 0.9, d: Math.random() * Math.PI * 2,
+    }));
+  };
+  reset(); addEventListener('resize', reset);
+  (function f() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    flakes.forEach(p => {
+      p.y += p.v; p.d += 0.01; p.x += Math.sin(p.d) * 0.4;
+      if (p.y > H + 5) { p.y = -5; p.x = Math.random() * W; }
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    });
+    requestAnimationFrame(f);
+  })();
+})();
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => prizes.length && drawWheel(), 150); });
+boot();
+</script>
+</body>
+</html>
