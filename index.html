@@ -66,7 +66,7 @@
   .coupon::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;
     background:repeating-linear-gradient(45deg,var(--red) 0 6px,#fff 6px 12px)}
   .c-prize{font-size:18px;font-weight:800;line-height:1.3}
-  .c-desc{font-size:12.5px;color:var(--muted);margin-top:3px}
+  .c-desc{font-size:12.5px;line-height:1.5;color:var(--muted);margin-top:4px;white-space:pre-line}
   .c-meta{font-size:12px;color:var(--muted);margin-top:8px}
   .c-code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:17px;font-weight:800;letter-spacing:.12em}
   .c-code small{display:block;font-family:inherit;font-size:10px;letter-spacing:0;color:var(--muted);font-weight:400;text-align:center}
@@ -88,6 +88,7 @@
   .sheet h3{margin:10px 0 4px;font-size:15px;color:var(--green);font-weight:700}
   .sheet .prize{font-size:26px;font-weight:900;color:var(--red);margin:4px 0 6px}
   .sheet p{font-size:14px;color:var(--muted);margin:6px 0}
+  .sheet p.desc{white-space:pre-line;line-height:1.55;color:#5E5A52;background:#FFF8F0;border-radius:10px;padding:10px 12px;text-align:left}
   .sheet .code{display:inline-block;margin:10px 0;padding:8px 16px;border-radius:10px;background:#EAF4EE;color:var(--green);
     font-family:ui-monospace,Menlo,monospace;font-size:24px;font-weight:900;letter-spacing:.18em}
   .sheet .row{display:flex;gap:10px;margin-top:16px}
@@ -114,7 +115,7 @@
   <header>
     <span class="badge">🎄 MERRY CHRISTMAS 🎄</span>
     <h1><span class="hot">辣台妹</span>幸運轉盤</h1>
-    <p class="sub">每天玩一次，當天營業可兌換</p>
+    <p class="sub">每天玩一次，3 天內可兌換使用</p>
   </header>
 
   <div class="machine">
@@ -237,9 +238,10 @@ let segs = [];      // 每一格對應的獎項 index
 let flashIdx = -1;  // 停下後閃爍的那一格
 
 function buildSegs() {
+  // 一個獎項一格（6 個獎項 → 6 格）。獎項少於 6 個時才重複排列，讓轉盤不會只有寥寥幾格。
   const n = prizes.length;
   let k = 1;
-  while (n * k < 8 || (n * k) % 2) { k++; if (n * k > 16) break; }
+  while (n * k < 6 || (n * k) % 2) { k++; if (n * k > 12) break; }
   segs = Array.from({ length: n * k }, (_, i) => i % n);
 }
 
@@ -266,7 +268,7 @@ function drawWheel() {
     ctx.rotate(a0 + seg / 2 - Math.PI / 2);                  // +y 指向這一格的外側
     ctx.fillStyle = color === CREAM ? '#C8102E' : '#FFFFFF';
     ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-    const lines = splitLabel(prizes[pi].name, 4);
+    const lines = splitLabel(prizes[pi].name, n <= 6 ? 5 : 4);
     const font = s => `800 ${s}px -apple-system,"PingFang TC","Noto Sans TC",sans-serif`;
     let fs = Math.min(R / 8, 21);
     ctx.font = font(fs);
@@ -282,10 +284,16 @@ function drawWheel() {
   setAngle(angle);
 }
 function splitLabel(s, max) {
+  // 試算表的獎項名稱若用 Alt+Enter 換行，就照你的換行排；否則自動斷成兩行
+  s = String(s).trim();
+  if (s.includes('\n')) return s.split(/\n+/).map(x => x.trim()).filter(Boolean).slice(0, 3);
   if ([...s].length <= max) return [s];
-  const parts = s.split(/\s+/);
-  if (parts.length === 2 && parts.every(x => [...x].length <= max + 2)) return parts;
-  const ch = [...s], mid = Math.ceil(ch.length / 2);
+  const sp = s.indexOf(' ');
+  if (sp > 0) {
+    const a = s.slice(0, sp), b = s.slice(sp + 1).trim();
+    if ([...a].length <= max + 1 && [...b].length <= max + 1) return [a, b];
+  }
+  const ch = [...s.replace(/\s+/g, '')], mid = Math.ceil(ch.length / 2);
   return [ch.slice(0, mid).join(''), ch.slice(mid).join('')];
 }
 function setAngle(a) { $('wheel').style.transform = `rotate(${a}deg)`; }
@@ -367,12 +375,12 @@ function colorOf() { return '#D7263D'; }
 function md(d) { const [, m, dd] = d.split('-'); return `${+m}/${+dd}`; }
 function couponHTML(c) {
   const used = c.status === '已核銷';
-  const valid = c.expires === c.date ? `限 ${md(c.date)} 當天使用` : `有效至 ${md(c.expires)}`;
+  const valid = `${md(c.date)} 抽中，可使用至 ${md(c.expires)}`;
   return `<div class="coupon ${used ? 'used' : ''}" style="--c:${colorOf(c.prize)}">
     <div class="l">
       <div class="c-prize">${esc(c.prize)}</div>
       ${c.desc ? `<div class="c-desc">${esc(c.desc)}</div>` : ''}
-      <div class="c-meta">${md(c.date)} 抽中・${valid}</div>
+      <div class="c-meta">${valid}</div>
     </div>
     <div class="r">
       <div class="c-code"><small>兌換碼</small>${esc(c.code)}</div>
@@ -389,12 +397,12 @@ function closeModal() { $('modal').hidden = true; }
 $('modal').addEventListener('click', e => { if (e.target.id === 'modal' && !busy) closeModal(); });
 
 function showResult(c) {
-  const valid = c.expires === c.date ? '限今天使用' : `有效至 ${md(c.expires)}`;
+  const valid = `${md(c.date)} 抽中，可使用至 ${md(c.expires)}`;
   openModal(`<div class="big">🎁</div><h3>🎄 聖誕好禮・恭喜抽中</h3>
     <div class="prize">${esc(c.prize)}</div>
-    ${c.desc ? `<p>${esc(c.desc)}</p>` : ''}
+    ${c.desc ? `<p class="desc">${esc(c.desc)}</p>` : ''}
     <div class="code">${esc(c.code)}</div>
-    <p>${valid}・當天營業時間到店出示給店員</p>
+    <p>${valid}</p><p>到店結帳時出示給店員</p>
     <div class="row"><button class="btn btn-red" id="okBtn">收下獎券</button></div>`);
   $('okBtn').onclick = closeModal;
 }
@@ -459,11 +467,13 @@ function confetti() {
 }
 
 /* ---------- 示範模式（沒填 CONFIG 時使用，資料存在 localStorage） ---------- */
-const DEMO_PRIZES = [
-  { name: '餐盒買一送一', weight: 10, color: '#E53935', desc: '限當日內用或外帶，每人限用一次' },
-  { name: '雞胸加點 9折', weight: 30, color: '#FB8C00', desc: '加點雞胸享 9 折' },
-  { name: '飲料加購價$20元', weight: 40, color: '#FFC107', desc: '任一餐點加購飲料只要 $20' },
-  { name: '醬燒豬五花', weight: 20, color: '#6D4C41', desc: '出示獎券兌換' },
+const DEMO_PRIZES = [   // 與試算表「獎項」分頁相同（示範用）
+  { name: '餐盒折 $10', weight: 15, desc: '單一訂單內的所有餐盒可折 $10元，不限內用或外帶。\nUber Eats不適用此優惠。' },
+  { name: '加點主食 9 折', weight: 25, desc: '購買任一餐盒，再加點主食享 9 折，不限加點主食份數皆可享9折優惠。' },
+  { name: '飲料優惠價 $20', weight: 25, desc: '任一餐點加購飲料只要 $20' },
+  { name: '免費加菜', weight: 15, desc: '出示獎券兌換' },
+  { name: '招待玉子燒一份', weight: 20, desc: '出示獎券兌換' },
+  { name: '任一餐盒免費', weight: 0, desc: '出示獎券兌換' },
 ];
 const ymd = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -474,7 +484,7 @@ async function demoApi(action, data) {
   const today = ymd(new Date());
   const todays = db.draws.filter(d => d.date === today);
   if (action === 'init') return {
-    ok: true, shop: '辣台妹', prizes: DEMO_PRIZES.map(({ name, color }) => ({ name, color })),
+    ok: true, shop: '辣台妹', prizes: DEMO_PRIZES.map(({ name }) => ({ name, color: '' })),
     today: todays, coupons: db.draws.filter(d => d.status !== '已核銷' && d.expires >= today).reverse(),
     spinsLeft: Math.max(0, 1 - todays.length),
   };
@@ -484,7 +494,7 @@ async function demoApi(action, data) {
     for (; i < DEMO_PRIZES.length - 1; i++) { r -= DEMO_PRIZES[i].weight; if (r < 0) break; }
     const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     const code = Array.from({ length: 6 }, () => A[Math.random() * A.length | 0]).join('');
-    const coupon = { prize: DEMO_PRIZES[i].name, desc: DEMO_PRIZES[i].desc, code, date: today, expires: today, status: '未核銷', redeemedAt: '' };
+    const coupon = { prize: DEMO_PRIZES[i].name, desc: DEMO_PRIZES[i].desc, code, date: today, expires: ymd(new Date(Date.now() + 2 * 864e5)), status: '未核銷', redeemedAt: '' };
     db.draws.push(coupon); save();
     return { ok: true, prizeIndex: i, prize: coupon.prize, coupon, spinsLeft: 0 };
   }
